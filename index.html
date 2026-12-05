@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <title>Library Management & Store</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; padding: 20px; margin: 0; }
+        h1 { color: #2c3e50; text-align: center; }
+        .nav { text-align: center; margin-bottom: 20px; }
+        .nav button { padding: 10px 20px; margin: 0 5px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; background: #dce4ec; color: #2c3e50; }
+        .nav button.active { background: #3498db; color: white; }
+
+        /* Table Styles */
+        table { width: 100%; border-collapse: collapse; background: white; margin-top: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: center; }
+        th { background: #3498db; color: white; }
+
+        /* Form Styles */
+        .form-box { margin: 30px auto; text-align: center; max-width: 500px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .form-box input { padding: 8px; margin: 6px; width: 85%; border: 1px solid #ccc; border-radius: 4px; }
+        .form-box button { padding: 10px 24px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; margin-top: 10px; font-weight: bold; }
+
+        /* Gallery Styles */
+        .grid { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; margin-top: 20px; }
+        .card { background: white; width: 210px; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); text-align: center; }
+        .card img { width: 100%; height: 220px; object-fit: cover; border-radius: 4px; }
+        .btn-buy { background: #27ae60; color: white; border: none; padding: 8px 14px; border-radius: 4px; cursor: pointer; margin-top: 8px; font-weight: bold; }
+        .btn-buy:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <div class="nav">
+        <button id="btn-table" class="active" onclick="showSection('table')">Table & Add Book</button>
+        <button id="btn-gallery" onclick="showSection('gallery')">Gallery & Store</button>
+    </div>
+
+    <!-- Section 1: Table & Add Form -->
+    <div id="table-section">
+        <h1>Library Books List</h1>
+        <table>
+            <thead>
+                <tr>
+                    <th>Book ID</th>
+                    <th>Title</th>
+                    <th>Price</th>
+                    <th>Quantity</th>
+                </tr>
+            </thead>
+            <tbody id="books-list"></tbody>
+        </table>
+
+        <div class="form-box">
+            <h3 style="margin-bottom: 15px; color: #333;">Add New Book</h3>
+            <form id="bookForm" onsubmit="addBook(event)">
+                <input type="text" id="title" placeholder="Book Title" required><br>
+                <input type="number" id="price" placeholder="Price" step="0.01" required><br>
+                <input type="number" id="quantity" placeholder="Quantity" required><br>
+                <input type="text" id="image" placeholder="Image URL (optional)"><br>
+                <button type="submit">Save Book</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Section 2: Gallery & Store -->
+    <div id="gallery-section" style="display: none;">
+        <h1>Books Store Gallery</h1>
+        <div class="grid" id="books-grid"></div>
+    </div>
+
+    <script>
+        let booksData = [];
+
+        // التبديل بين الجدول والمعرض في نفس الملف
+        function showSection(section) {
+            document.getElementById('table-section').style.display = section === 'table' ? 'block' : 'none';
+            document.getElementById('gallery-section').style.display = section === 'gallery' ? 'block' : 'none';
+            document.getElementById('btn-table').classList.toggle('active', section === 'table');
+            document.getElementById('btn-gallery').classList.toggle('active', section === 'gallery');
+        }
+
+        // جلب البيانات من قاعدة البيانات عبر السيرفر
+        function loadAllData() {
+            fetch('/api/books')
+                .then(res => res.json())
+                .then(data => {
+                    booksData = data.map(b => ({
+                        id: b.id || b.Book_ID,
+                        title: b.title || b.Title,
+                        price: Number(b.price || b.Price),
+                        quantity: Number(b.quantity || b.Quantity),
+                        image: b.image || b.Image || `https://placehold.co/210x220/3498db/white?text=${encodeURIComponent(b.title || b.Title)}`
+                    }));
+                    renderTable();
+                    renderGallery();
+                })
+                .catch(() => {
+                    // تشغيل احتياطي بـ localStorage لو فتحت الملف بدون سيرفر
+                    const saved = localStorage.getItem('fallback_books');
+                    booksData = saved ? JSON.parse(saved) : [
+                        { id: 1, title: "Clean Code", price: 25, quantity: 6, image: "https://placehold.co/210x220/3498db/white?text=Clean+Code" },
+                        { id: 2, title: "Atomic Habits", price: 18, quantity: 4, image: "https://placehold.co/210x220/2ecc71/white?text=Atomic+Habits" }
+                    ];
+                    renderTable();
+                    renderGallery();
+                });
+        }
+
+        // عرض البيانات في الجدول
+        function renderTable() {
+            const tbody = document.getElementById('books-list');
+            tbody.innerHTML = '';
+            if (booksData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4">No books registered currently</td></tr>';
+                return;
+            }
+            booksData.forEach(book => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${book.id}</td>
+                        <td>${book.title}</td>
+                        <td>$${book.price}</td>
+                        <td>${book.quantity}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // عرض الكتب كبطاقات للبيع بالصور
+        function renderGallery() {
+            const grid = document.getElementById('books-grid');
+            grid.innerHTML = '';
+            booksData.forEach(book => {
+                grid.innerHTML += `
+                    <div class="card">
+                        <img src="${book.image}" alt="${book.title}">
+                        <h3>${book.title}</h3>
+                        <p>Price: $${book.price}</p>
+                        <p>Available: ${book.quantity}</p>
+                        <button class="btn-buy" onclick="buyBook(${book.id})" ${book.quantity <= 0 ? 'disabled' : ''}>
+                            ${book.quantity > 0 ? 'Buy Book' : 'Sold Out'}
+                        </button>
+                    </div>
+                `;
+            });
+        }
+
+        // إضافة كتاب جديد
+        function addBook(event) {
+            event.preventDefault();
+            const title = document.getElementById('title').value;
+            const price = Number(document.getElementById('price').value);
+            const quantity = Number(document.getElementById('quantity').value);
+            const image = document.getElementById('image').value.trim();
+
+            fetch('/api/books', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, price, quantity, image })
+            })
+            .then(res => {
+                if (!res.ok) throw new Error();
+                return res.json();
+            })
+            .then(() => {
+                alert('Book added successfully!');
+                document.getElementById('bookForm').reset();
+                loadAllData();
+            })
+            .catch(() => {
+                const newId = booksData.length ? Math.max(...booksData.map(b => b.id)) + 1 : 1;
+                booksData.push({
+                    id: newId, title, price, quantity,
+                    image: image || `https://placehold.co/210x220/3498db/white?text=${encodeURIComponent(title)}`
+                });
+                localStorage.setItem('fallback_books', JSON.stringify(booksData));
+                alert('Book added successfully!');
+                document.getElementById('bookForm').reset();
+                renderTable();
+                renderGallery();
+            });
+        }
+
+        // شراء كتاب وتقليل الكمية
+        function buyBook(id) {
+            const book = booksData.find(b => b.id === id);
+            if (!book || book.quantity <= 0) return;
+
+            const newQty = book.quantity - 1;
+            fetch(`/api/books/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: book.title, price: book.price, quantity: newQty })
+            })
+            .then(res => {
+                if (!res.ok) throw new Error();
+                alert(`Bought "${book.title}" successfully!`);
+                loadAllData();
+            })
+            .catch(() => {
+                book.quantity = newQty;
+                localStorage.setItem('fallback_books', JSON.stringify(booksData));
+                alert(`Bought "${book.title}" successfully!`);
+                renderTable();
+                renderGallery();
+            });
+        }
+
+        window.onload = loadAllData;
+    </script>
+</body>
+</html>
